@@ -228,13 +228,6 @@
       </button>
     {/if}
     <a
-      href="/#/panel"
-      class="text-xs md:text-sm text-white/70 hover:text-exo-yellow transition-colors tracking-wider uppercase flex items-center gap-1.5 md:gap-2 cursor-pointer"
-      title="StickerApp-panelen: datorer, modeller, ladda och ladda ur"
-    >
-      Panel
-    </a>
-    <a
       href="/#/downloads"
       class="text-xs md:text-sm text-white/70 hover:text-exo-yellow transition-colors tracking-wider uppercase flex items-center gap-1.5 md:gap-2 cursor-pointer"
       title="View downloads overview"

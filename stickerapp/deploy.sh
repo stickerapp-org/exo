@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 SHA=$(git rev-parse --short HEAD)
 uv sync --all-packages --extra mlx
-(cd dashboard && npm install --silent && node --test tests/panel.test.ts && VITE_BUILD_SHA=$SHA npm run build)
+(cd dashboard && npm install --silent && VITE_BUILD_SHA=$SHA npm run build)
 rm -rf build dist
 PATH=$HOME/.local/bin:$PATH uv run pyinstaller --noconfirm packaging/pyinstaller/exo.spec
 for ip in "$@"; do
