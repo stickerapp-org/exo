@@ -6,6 +6,8 @@
 	<dict>
 		<key>HOME</key>
 		<string>/Users/Shared/exo</string>
+		<key>EXO_MACMON_PATH</key>
+		<string>/opt/exo-stickerapp/current/_internal/macmon</string>
 		<key>EXO_ZENOH_NAMESPACE</key>
 		<string>stickerapp</string>
 	</dict>

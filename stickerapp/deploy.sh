@@ -6,13 +6,14 @@ set -e
 cd "$(dirname "$0")/.."
 SHA=$(git rev-parse --short HEAD)
 uv sync --all-packages --extra mlx
-(cd dashboard && npm install --silent && npm run build)
+(cd dashboard && npm install --silent && node --test tests/panel.test.ts && VITE_BUILD_SHA=$SHA npm run build)
 rm -rf build dist
 PATH=$HOME/.local/bin:$PATH uv run pyinstaller --noconfirm packaging/pyinstaller/exo.spec
 for ip in "$@"; do
   tar -C dist -cf - exo | ssh lobster-1@"$ip" "sudo mkdir -p /opt/exo-stickerapp/$SHA && sudo tar -C /opt/exo-stickerapp/$SHA -xf - && sudo chown -R root:wheel /opt/exo-stickerapp/$SHA"
 done
 for ip in "$@"; do
-  ssh lobster-1@"$ip" "sudo ln -sfn /opt/exo-stickerapp/$SHA/exo /opt/exo-stickerapp/current && sudo launchctl kickstart -k system/io.stickerapp.exo" </dev/null
+  scp -q stickerapp/io.stickerapp.exo.plist stickerapp/tb-nobridge.sh lobster-1@"$ip":/tmp/
+  ssh lobster-1@"$ip" "sudo install -o root -g wheel -m 755 /tmp/tb-nobridge.sh /usr/local/sbin/tb-nobridge.sh && sudo install -o root -g wheel -m 644 /tmp/io.stickerapp.exo.plist /Library/LaunchDaemons/io.stickerapp.exo.plist && sudo ln -sfn /opt/exo-stickerapp/$SHA/exo /opt/exo-stickerapp/current && sudo launchctl bootout system/io.stickerapp.exo; sleep 3; sudo launchctl bootstrap system /Library/LaunchDaemons/io.stickerapp.exo.plist || (sleep 5; sudo launchctl bootstrap system /Library/LaunchDaemons/io.stickerapp.exo.plist)" </dev/null
 done
 echo "deployed $SHA; a restart unloads every model: re-place them (custom cards survive)."
