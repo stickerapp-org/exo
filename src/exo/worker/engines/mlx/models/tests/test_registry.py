@@ -308,10 +308,17 @@ def test_every_supported_model_type_has_a_tensor_parallel_strategy() -> None:
     assert len(_MODEL_TYPES) > 100
 
 
+# stickerapp: tensor strategies added on top of upstream main.
+_STICKERAPP_TENSOR_STRATEGIES = {"qwen4_exp": "Qwen4MoeShardingStrategy"}
+
+
 @pytest.mark.parametrize("model_type", _MODEL_TYPES)
 def test_tensor_parallel_strategy_is_unchanged(model_type: str) -> None:
     model_class = _MLX_LM_MODEL_CLASSES[model_type]
-    assert _strategy_name(model_class) == _main_tensor_strategy(model_class)
+    expected = _STICKERAPP_TENSOR_STRATEGIES.get(
+        model_type, _main_tensor_strategy(model_class)
+    )
+    assert _strategy_name(model_class) == expected
 
 
 @pytest.mark.parametrize("model_type", _MODEL_TYPES)

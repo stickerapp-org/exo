@@ -22,6 +22,7 @@ SPEC = FamilySpec(
             "Qwen3_5ForConditionalGeneration",
             "Qwen3VLForConditionalGeneration",
             "Qwen4ExpForConditionalGeneration",
+            "Qwen4MoeForConditionalGeneration",  # stickerapp
         }
     ),
     eos_rules=(

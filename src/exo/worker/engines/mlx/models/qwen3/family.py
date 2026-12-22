@@ -26,6 +26,7 @@ from exo.worker.engines.mlx.models.qwen3.sharding import (
     fix_pipeline_shard,
     fix_qwen4_exp_pipeline_shard,
     fix_qwen4_moe_pipeline_shard,
+    Qwen4MoeShardingStrategy,
 )
 from exo.worker.engines.mlx.models.qwen3.spec import SPEC
 
@@ -50,6 +51,7 @@ def _qwen4_moe_architectures() -> tuple[Architecture, ...]:
             model_type="qwen4_moe",
             model_class=model_class,
             fix_pipeline_shard=fix_qwen4_moe_pipeline_shard,
+            tensor_parallel=Qwen4MoeShardingStrategy,
             batched_generation=False,
         ),
     )

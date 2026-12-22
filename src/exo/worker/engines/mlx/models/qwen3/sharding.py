@@ -297,6 +297,105 @@ def fix_qwen4_exp_pipeline_shard(
     )
 
 
+class Qwen4MoeShardingStrategy(TensorParallelShardingStrategy):
+    """stickerapp: Qwen4 MoE (mlx-lm's qwen4_exp class, e.g. Qwen4-35B-A3B).
+
+    Split like Qwen3.8-Flash-Next: Gated DeltaNet heads, attention heads (q_proj carries
+    each head's output gate next to its query, so a contiguous row split keeps them
+    together) and experts. The QSA indexer has one key head and picks the same key
+    positions for every attention head, so it is replicated, as are the PLE n-gram
+    tables, hyper-connections, embeddings and LM head."""
+
+    def shard_model(
+        self,
+        model: nn.Module,
+    ) -> Generator[ModelLoadingResponse, None, nn.Module]:
+        layers = cast(list[nn.Module], model.layers)  # pyright: ignore[reportAttributeAccessIssue]
+        for layer in layers:
+            if layer.layer_type == "linear_attention":  # pyright: ignore[reportAttributeAccessIssue]
+                continue
+            attention = layer.self_attn  # pyright: ignore[reportAttributeAccessIssue]
+            if attention.n_kv_heads % self.N or attention.n_heads % self.N:  # pyright: ignore[reportAny]
+                raise ValueError(
+                    f"Tensor parallelism over {self.N} nodes needs {self.N} to divide "
+                    f"the {attention.n_kv_heads} KV heads and {attention.n_heads} heads"
+                )
+            break
+        total = len(layers)
+        for i, layer in enumerate(layers):
+            mx.eval(layer.parameters())
+            if layer.layer_type == "linear_attention":  # pyright: ignore[reportAttributeAccessIssue]
+                _shard_qwen4_moe_gated_delta_net(self, layer.linear_attn)  # pyright: ignore[reportAttributeAccessIssue, reportAny]
+            else:
+                attention = layer.self_attn  # pyright: ignore[reportAttributeAccessIssue]
+                attention.q_proj = self.all_to_sharded_linear(attention.q_proj)  # pyright: ignore[reportAny]
+                attention.k_proj = self.all_to_sharded_linear(attention.k_proj)  # pyright: ignore[reportAny]
+                attention.v_proj = self.all_to_sharded_linear(attention.v_proj)  # pyright: ignore[reportAny]
+                attention.o_proj = self.sharded_to_all_linear(attention.o_proj)  # pyright: ignore[reportAny]
+                attention.n_heads //= self.N  # pyright: ignore[reportAny]
+                attention.n_kv_heads //= self.N  # pyright: ignore[reportAny]
+
+            moe = layer.mlp  # pyright: ignore[reportAttributeAccessIssue]
+            self.all_to_sharded_linear_in_place(moe.switch_mlp.gate_proj)  # pyright: ignore[reportAny]
+            self.sharded_to_all_linear_in_place(moe.switch_mlp.down_proj)  # pyright: ignore[reportAny]
+            self.all_to_sharded_linear_in_place(moe.switch_mlp.up_proj)  # pyright: ignore[reportAny]
+            self.all_to_sharded_linear_in_place(moe.shared_expert.gate_proj)  # pyright: ignore[reportAny]
+            self.sharded_to_all_linear_in_place(moe.shared_expert.down_proj)  # pyright: ignore[reportAny]
+            self.all_to_sharded_linear_in_place(moe.shared_expert.up_proj)  # pyright: ignore[reportAny]
+            sharded_moe = ShardedMoE(moe)  # pyright: ignore[reportArgumentType, reportAny]
+            sharded_moe.sharding_group = self.group
+            layer.mlp = sharded_moe  # pyright: ignore[reportAttributeAccessIssue]
+
+            mx.eval(layer)
+            mx.clear_cache()
+            yield ModelLoadingResponse(layers_loaded=i, total=total)
+        return model
+
+
+def _shard_qwen4_moe_gated_delta_net(
+    strategy: TensorParallelShardingStrategy, linear_attn: nn.Module
+) -> None:
+    """mlx-lm's qwen4_exp Gated DeltaNet names its sizes n_k/n_v/dk/dv; otherwise it
+    is Qwen3.5's: in_proj_qkv sections [q, k, v], depthwise conv over the same layout."""
+    la = linear_attn
+    n = strategy.N
+    rank = strategy.group.rank()
+    key_dim = cast(int, la.key_dim)  # pyright: ignore[reportAttributeAccessIssue]
+    value_dim = cast(int, la.value_dim)  # pyright: ignore[reportAttributeAccessIssue]
+    la.in_proj_qkv = shard_linear(  # pyright: ignore[reportAttributeAccessIssue]
+        la.in_proj_qkv,  # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
+        "all-to-sharded",
+        segments=[key_dim, key_dim + key_dim],
+        group=strategy.group,
+    )
+    la.in_proj_z = strategy.all_to_sharded_linear(la.in_proj_z)  # pyright: ignore[reportAttributeAccessIssue]
+    la.in_proj_b = strategy.all_to_sharded_linear(la.in_proj_b)  # pyright: ignore[reportAttributeAccessIssue]
+    la.in_proj_a = strategy.all_to_sharded_linear(la.in_proj_a)  # pyright: ignore[reportAttributeAccessIssue]
+    la.out_proj = strategy.sharded_to_all_linear(la.out_proj)  # pyright: ignore[reportAttributeAccessIssue]
+
+    ks = key_dim // n
+    vs = value_dim // n
+    conv_indices = mx.concatenate(
+        [
+            mx.arange(rank * ks, (rank + 1) * ks),
+            mx.arange(key_dim + rank * ks, key_dim + (rank + 1) * ks),
+            mx.arange(2 * key_dim + rank * vs, 2 * key_dim + (rank + 1) * vs),
+        ]
+    )
+    la.conv1d.weight = la.conv1d.weight[conv_indices]  # pyright: ignore[reportAttributeAccessIssue]
+    la.conv1d.groups = ks * 2 + vs  # pyright: ignore[reportAttributeAccessIssue]
+
+    n_v_shard = cast(int, la.n_v) // n  # pyright: ignore[reportAttributeAccessIssue]
+    la.A_log = la.A_log[rank * n_v_shard : (rank + 1) * n_v_shard]  # pyright: ignore[reportAttributeAccessIssue]
+    la.dt_bias = la.dt_bias[rank * n_v_shard : (rank + 1) * n_v_shard]  # pyright: ignore[reportAttributeAccessIssue]
+
+    la.n_k //= n  # pyright: ignore[reportAttributeAccessIssue]
+    la.n_v //= n  # pyright: ignore[reportAttributeAccessIssue]
+    la.key_dim = la.dk * la.n_k  # pyright: ignore[reportAttributeAccessIssue]
+    la.value_dim = la.dv * la.n_v  # pyright: ignore[reportAttributeAccessIssue]
+    la.conv_dim = la.key_dim * 2 + la.value_dim  # pyright: ignore[reportAttributeAccessIssue]
+
+
 def fix_qwen4_moe_pipeline_shard(
     model: nn.Module,
     inner_model_instance: nn.Module,

@@ -174,6 +174,7 @@ _ADDED_TENSOR_ARCHITECTURES = frozenset(
         "DeepseekV41ForCausalLM",
         "Glm5NextForConditionalGeneration",
         "Qwen4ExpForConditionalGeneration",
+        "Qwen4MoeForConditionalGeneration",  # stickerapp
     }
 )
 
