@@ -66,18 +66,44 @@ def test_qwen4_thinking_off(options: dict[str, object]) -> None:
 
 
 @pytest.mark.parametrize(
-    "model,thinking",
+    "model",
     [
-        ("mlx-community/Qwen4-35B-A3B-oQ4e-mtp", True),
-        ("other/Qwen4-35B-A3B-oQ4e-mtp", False),
+        "mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
+        "mlx-community/Qwen4-35B-A3B-6bit",
+        "Qwen/Qwen4-35B-A3B",
     ],
 )
-def test_qwen4_override_is_scoped(model: str, thinking: bool) -> None:
+@pytest.mark.parametrize(
+    "options,expected",
+    [
+        ({"enable_thinking": False}, "off"),
+        ({"reasoning_effort": "none"}, "off"),
+        ({"reasoning_effort": "minimal"}, "low"),
+        ({"reasoning_effort": "medium"}, "high"),
+        ({"reasoning_effort": "high"}, "high"),
+        ({"reasoning_effort": "xhigh"}, "xhigh"),
+        ({}, None),
+    ],
+)
+def test_qwen4_efforts_cover_every_checkpoint(
+    model: str, options: dict[str, object], expected: str | None
+) -> None:
+    # stickerapp: the template rejects "none"/"medium" for every Qwen4 checkpoint.
+    request = ChatCompletionRequest.model_validate(
+        {"model": model, "messages": [{"role": "user", "content": "hi"}], **options}
+    )
+    params = asyncio.run(chat_request_to_text_generation(request))
+    hook = registry.reasoning_effort_hook_for(params)
+    assert hook is not None
+    assert hook.template_effort(params) == expected
+
+
+def test_qwen4_hook_skips_other_qwen() -> None:
     request = ChatCompletionRequest.model_validate(
         {
-            "model": model,
+            "model": "mlx-community/Qwen3-30B-A3B-4bit",
             "messages": [{"role": "user", "content": "hi"}],
-            "enable_thinking": thinking,
+            "enable_thinking": False,
         }
     )
     params = asyncio.run(chat_request_to_text_generation(request))
