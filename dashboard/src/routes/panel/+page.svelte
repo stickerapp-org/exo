@@ -271,7 +271,7 @@
                 </td>
                 <td>
                   <div>{i.nodes.length === 1 ? "1 nod" : `${i.split === "tensor" ? "Delad" : "Uppdelad"} över ${i.nodes.length} noder`}{i.rdma && i.nodes.length > 1 ? " · RDMA" : ""}</div>
-                  <div class="muted small">{i.nodes.map((n) => nodeNames[n] ?? n.slice(0, 6)).join(" + ")}</div>
+                  <div class="muted small">{i.nodes.map((n) => nodeNames[n] ?? n.slice(0, 6)).sort().join(" + ")}</div>
                 </td>
                 <td class="r num">{fmtGB(i.perNodeBytes, 1)}</td>
                 <td>{#each i.consumers as c}<span class="chip">{c}</span>{:else}<span class="muted">–</span>{/each}</td>

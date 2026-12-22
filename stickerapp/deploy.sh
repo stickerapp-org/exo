@@ -12,8 +12,11 @@ PATH=$HOME/.local/bin:$PATH uv run pyinstaller --noconfirm packaging/pyinstaller
 for ip in "$@"; do
   tar -C dist -cf - exo | ssh lobster-1@"$ip" "sudo mkdir -p /opt/exo-stickerapp/$SHA && sudo tar -C /opt/exo-stickerapp/$SHA -xf - && sudo chown -R root:wheel /opt/exo-stickerapp/$SHA"
 done
+# A restart unloads every model: remember what ran where and put it back afterwards.
+python3 stickerapp/placements.py save "$TMPDIR/exo-placements.json" "http://$1:52415" || true
 for ip in "$@"; do
   scp -q stickerapp/io.stickerapp.exo.plist stickerapp/tb-nobridge.sh lobster-1@"$ip":/tmp/
   ssh lobster-1@"$ip" "sudo install -o root -g wheel -m 755 /tmp/tb-nobridge.sh /usr/local/sbin/tb-nobridge.sh && sudo install -o root -g wheel -m 644 /tmp/io.stickerapp.exo.plist /Library/LaunchDaemons/io.stickerapp.exo.plist && sudo ln -sfn /opt/exo-stickerapp/$SHA/exo /opt/exo-stickerapp/current && sudo launchctl bootout system/io.stickerapp.exo; sleep 3; sudo launchctl bootstrap system /Library/LaunchDaemons/io.stickerapp.exo.plist || (sleep 5; sudo launchctl bootstrap system /Library/LaunchDaemons/io.stickerapp.exo.plist)" </dev/null
 done
-echo "deployed $SHA; a restart unloads every model: re-place them (custom cards survive)."
+echo "deployed $SHA; restoring models"
+python3 stickerapp/placements.py restore "$TMPDIR/exo-placements.json" "http://$1:52415"

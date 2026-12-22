@@ -149,7 +149,8 @@ export function parseNodes(state: Json, instances: PanelInstance[], now = Date.n
       rdma: Boolean(obj(obj(state.nodeRdmaCtl)[id]).enabled),
       gpu: hasSys ? Math.round(gpuRaw <= 1 ? gpuRaw * 100 : gpuRaw) : null,
       tempC: hasSys && Number(sys.temp) > 0 ? Math.round(Number(sys.temp)) : null,
-      watts: hasSys && Number(sys.sysPower) > 0 ? Math.round(Number(sys.sysPower)) : null,
+      // macmon reports ~0 W system power on M5 Ultra: hide it rather than show "0 W".
+      watts: hasSys && Number(sys.sysPower) >= 1 ? Math.round(Number(sys.sysPower)) : null,
       lastSeenSec: typeof seen === "string" ? Math.max(0, Math.round((now - Date.parse(seen)) / 1000)) : null,
       models: instances.filter((i) => i.nodes.includes(id)).map((i) => i.name),
     };
