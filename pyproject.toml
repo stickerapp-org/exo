@@ -83,7 +83,7 @@ exo-rs = { workspace = true }
 mlx = [
   { git = "https://github.com/ml-explore/mlx.git", rev = "36969c094354086e15d2a327a9c50feb20b9cf11", marker = "sys_platform == 'darwin'" },
 ]
-mlx-lm = { git = "https://github.com/ml-explore/mlx-lm", rev = "6b572ab1b531dd8fd2d13f6f36a89c2eccda18ea" }
+mlx-lm = { git = "https://github.com/stickerapp-org/mlx-lm", rev = "4cea7199bc17621fef27c449f99344eb0fb6c2b7" }  # stickerapp: exo pin 6b572ab1 + Qwen4 MoE backport
 mflux = { git = "https://github.com/evanev7/mflux", branch = "exo2" }
 torch = [
   { index = "pytorch-cpu", marker = "sys_platform == 'linux' and extra == 'mlx-cpu' and extra != 'mlx-cuda13' and extra != 'mlx-cuda12'" },
