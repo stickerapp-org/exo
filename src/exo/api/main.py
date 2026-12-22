@@ -27,6 +27,7 @@ from fastapi.responses import (
     StreamingResponse,
 )
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope as _Scope
 from loguru import logger
 
 from exo.api.adapters.chat_completions import (
@@ -349,6 +350,21 @@ def _require_disaggregation_enabled() -> None:
 
 
 @final
+
+
+class _DashboardFiles(StaticFiles):
+    """stickerapp: the dashboard's index.html must never be served from a browser cache.
+    Without Cache-Control, Safari reused an old index.html after a deploy, so the old
+    app ran and new hash routes (#/panel) showed "Not Found". Hashed assets stay cacheable."""
+
+    async def get_response(self, path: str, scope: _Scope):  # pyright: ignore[reportImplicitOverride]
+        response = await super().get_response(path, scope)
+        if not path.startswith("_app/immutable/"):
+            response.headers["Cache-Control"] = "no-cache"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
 class ModelUnreachableError(HTTPException):
     """A 503 for a request whose model's instances all have a device this node can't reach
     now: sent, it would wait for output that can't arrive. Also for a launch onto such a
@@ -479,7 +495,7 @@ class API:
 
         self.app.mount(
             "/",
-            StaticFiles(
+            _DashboardFiles(
                 directory=dashboard_dir(),
                 html=True,
             ),
