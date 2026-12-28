@@ -37,6 +37,7 @@ Local changes against mlx-lm's file:
 
 import json
 import math
+import os
 import re
 import struct
 import time
@@ -50,6 +51,7 @@ import mlx.core as mx
 import mlx.nn as nn
 import numpy as np
 import numpy.typing as npt
+import psutil
 from mlx.nn.layers.distributed import shard_inplace, shard_linear, sum_gradients
 from mlx.utils import tree_flatten
 from mlx_lm.models.base import BaseModelArgs
@@ -2224,6 +2226,13 @@ _IDLE_S = 1.0
 _ENGRAM_DEVICE_RESERVE = 48 * 1024**3
 
 
+def _engram_device_reserve() -> int:
+    """stickerapp: bytes to leave free next to GPU-resident Engram tables; 256 GB nodes may
+    want less than the default (EXO_ENGRAM_RESERVE_GIB)."""
+    value = os.environ.get("EXO_ENGRAM_RESERVE_GIB")
+    return _ENGRAM_DEVICE_RESERVE if value is None else int(value) * 1024**3
+
+
 def _shard_groups(_path: str, _weight: mx.array) -> int:
     """o_a_proj's weight is [groups, rank, in]: split it by group."""
     return 0
@@ -2393,9 +2402,14 @@ class Model(nn.Module):
                 list[tuple[str, mx.array]], tree_flatten(self.parameters())
             )
         )
-        used = max(int(mx.get_active_memory()), weights)
+        active = int(mx.get_active_memory())
+        used = max(active, weights)
         free = int(mx.device_info()["max_recommended_working_set_size"]) - used
-        free -= _ENGRAM_DEVICE_RESERVE
+        # stickerapp: other runners on this node (small models kept placed next to this one)
+        # hold memory the working set size does not show, so cap by what the system has left
+        # once the weights that are not loaded yet are in.
+        available = int(psutil.virtual_memory().available) - (used - active)
+        free = min(free, available) - _engram_device_reserve()
         count = 0
         for engram in engrams:
             if engram.embed.on_device:
