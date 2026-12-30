@@ -16,7 +16,7 @@ dependencies = [
   "psutil>=7.0.0",
   "loguru>=0.7.3",
   "exo-rs",                          # rust bindings
-  "anyio==4.14.2",                  # exact: utils/channels.py uses a private class
+  "anyio==4.14.2",                   # exact: utils/channels.py uses a private class
   "tiktoken>=0.12.0",                # required for kimi k2 tokenizer
   "hypercorn>=0.18.0",
   "openai-harmony>=0.0.8",
@@ -41,7 +41,7 @@ dev = [
   "pytest>=8.4.0",
   "pytest-asyncio>=1.0.0",
   "pytest-env",
-  "httpx2",                        # starlette.testclient (1.x)
+  "httpx2",                # starlette.testclient (1.x)
   "ruff>=0.11.13",
 ]
 
@@ -84,7 +84,7 @@ exo-rs = { workspace = true }
 mlx = [
   { git = "https://github.com/ml-explore/mlx.git", rev = "36969c094354086e15d2a327a9c50feb20b9cf11", marker = "sys_platform == 'darwin'" },
 ]
-mlx-lm = { git = "https://github.com/stickerapp-org/mlx-lm", rev = "4cea7199bc17621fef27c449f99344eb0fb6c2b7" }  # stickerapp: exo pin 6b572ab1 + Qwen4 MoE backport
+mlx-lm = { git = "https://github.com/stickerapp-org/mlx-lm", rev = "4cea7199bc17621fef27c449f99344eb0fb6c2b7" } # stickerapp: exo pin 6b572ab1 + Qwen4 MoE backport
 mflux = { git = "https://github.com/evanev7/mflux", branch = "exo2" }
 torch = [
   { index = "pytorch-cpu", marker = "sys_platform == 'linux' and extra == 'mlx-cpu' and extra != 'mlx-cuda13' and extra != 'mlx-cuda12'" },

@@ -1,3 +1,5 @@
+# stickerapp: the Qwen4 MoE strategy reads mlx-lm attributes that have no types
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 from collections.abc import Generator
 from typing import cast
 
@@ -310,12 +312,12 @@ class Qwen4MoeShardingStrategy(TensorParallelShardingStrategy):
         self,
         model: nn.Module,
     ) -> Generator[ModelLoadingResponse, None, nn.Module]:
-        layers = cast(list[nn.Module], model.layers)  # pyright: ignore[reportAttributeAccessIssue]
+        layers = cast(list[nn.Module], model.layers)
         for layer in layers:
-            if layer.layer_type == "linear_attention":  # pyright: ignore[reportAttributeAccessIssue]
+            if layer.layer_type == "linear_attention":
                 continue
-            attention = layer.self_attn  # pyright: ignore[reportAttributeAccessIssue]
-            if attention.n_kv_heads % self.N or attention.n_heads % self.N:  # pyright: ignore[reportAny]
+            attention = layer.self_attn
+            if attention.n_kv_heads % self.N or attention.n_heads % self.N:
                 raise ValueError(
                     f"Tensor parallelism over {self.N} nodes needs {self.N} to divide "
                     f"the {attention.n_kv_heads} KV heads and {attention.n_heads} heads"
@@ -324,27 +326,27 @@ class Qwen4MoeShardingStrategy(TensorParallelShardingStrategy):
         total = len(layers)
         for i, layer in enumerate(layers):
             mx.eval(layer.parameters())
-            if layer.layer_type == "linear_attention":  # pyright: ignore[reportAttributeAccessIssue]
-                _shard_qwen4_moe_gated_delta_net(self, layer.linear_attn)  # pyright: ignore[reportAttributeAccessIssue, reportAny]
+            if layer.layer_type == "linear_attention":
+                _shard_qwen4_moe_gated_delta_net(self, layer.linear_attn)
             else:
-                attention = layer.self_attn  # pyright: ignore[reportAttributeAccessIssue]
-                attention.q_proj = self.all_to_sharded_linear(attention.q_proj)  # pyright: ignore[reportAny]
-                attention.k_proj = self.all_to_sharded_linear(attention.k_proj)  # pyright: ignore[reportAny]
-                attention.v_proj = self.all_to_sharded_linear(attention.v_proj)  # pyright: ignore[reportAny]
-                attention.o_proj = self.sharded_to_all_linear(attention.o_proj)  # pyright: ignore[reportAny]
-                attention.n_heads //= self.N  # pyright: ignore[reportAny]
-                attention.n_kv_heads //= self.N  # pyright: ignore[reportAny]
+                attention = layer.self_attn
+                attention.q_proj = self.all_to_sharded_linear(attention.q_proj)
+                attention.k_proj = self.all_to_sharded_linear(attention.k_proj)
+                attention.v_proj = self.all_to_sharded_linear(attention.v_proj)
+                attention.o_proj = self.sharded_to_all_linear(attention.o_proj)
+                attention.n_heads //= self.N
+                attention.n_kv_heads //= self.N
 
-            moe = layer.mlp  # pyright: ignore[reportAttributeAccessIssue]
-            self.all_to_sharded_linear_in_place(moe.switch_mlp.gate_proj)  # pyright: ignore[reportAny]
-            self.sharded_to_all_linear_in_place(moe.switch_mlp.down_proj)  # pyright: ignore[reportAny]
-            self.all_to_sharded_linear_in_place(moe.switch_mlp.up_proj)  # pyright: ignore[reportAny]
-            self.all_to_sharded_linear_in_place(moe.shared_expert.gate_proj)  # pyright: ignore[reportAny]
-            self.sharded_to_all_linear_in_place(moe.shared_expert.down_proj)  # pyright: ignore[reportAny]
-            self.all_to_sharded_linear_in_place(moe.shared_expert.up_proj)  # pyright: ignore[reportAny]
-            sharded_moe = ShardedMoE(moe)  # pyright: ignore[reportArgumentType, reportAny]
+            moe = layer.mlp
+            self.all_to_sharded_linear_in_place(moe.switch_mlp.gate_proj)
+            self.sharded_to_all_linear_in_place(moe.switch_mlp.down_proj)
+            self.all_to_sharded_linear_in_place(moe.switch_mlp.up_proj)
+            self.all_to_sharded_linear_in_place(moe.shared_expert.gate_proj)
+            self.sharded_to_all_linear_in_place(moe.shared_expert.down_proj)
+            self.all_to_sharded_linear_in_place(moe.shared_expert.up_proj)
+            sharded_moe = ShardedMoE(moe)
             sharded_moe.sharding_group = self.group
-            layer.mlp = sharded_moe  # pyright: ignore[reportAttributeAccessIssue]
+            layer.mlp = sharded_moe
 
             mx.eval(layer)
             mx.clear_cache()
@@ -360,18 +362,18 @@ def _shard_qwen4_moe_gated_delta_net(
     la = linear_attn
     n = strategy.N
     rank = strategy.group.rank()
-    key_dim = cast(int, la.key_dim)  # pyright: ignore[reportAttributeAccessIssue]
-    value_dim = cast(int, la.value_dim)  # pyright: ignore[reportAttributeAccessIssue]
-    la.in_proj_qkv = shard_linear(  # pyright: ignore[reportAttributeAccessIssue]
-        la.in_proj_qkv,  # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
+    key_dim = cast(int, la.key_dim)
+    value_dim = cast(int, la.value_dim)
+    la.in_proj_qkv = shard_linear(
+        la.in_proj_qkv,
         "all-to-sharded",
         segments=[key_dim, key_dim + key_dim],
         group=strategy.group,
     )
-    la.in_proj_z = strategy.all_to_sharded_linear(la.in_proj_z)  # pyright: ignore[reportAttributeAccessIssue]
-    la.in_proj_b = strategy.all_to_sharded_linear(la.in_proj_b)  # pyright: ignore[reportAttributeAccessIssue]
-    la.in_proj_a = strategy.all_to_sharded_linear(la.in_proj_a)  # pyright: ignore[reportAttributeAccessIssue]
-    la.out_proj = strategy.sharded_to_all_linear(la.out_proj)  # pyright: ignore[reportAttributeAccessIssue]
+    la.in_proj_z = strategy.all_to_sharded_linear(la.in_proj_z)
+    la.in_proj_b = strategy.all_to_sharded_linear(la.in_proj_b)
+    la.in_proj_a = strategy.all_to_sharded_linear(la.in_proj_a)
+    la.out_proj = strategy.sharded_to_all_linear(la.out_proj)
 
     ks = key_dim // n
     vs = value_dim // n
@@ -382,18 +384,18 @@ def _shard_qwen4_moe_gated_delta_net(
             mx.arange(2 * key_dim + rank * vs, 2 * key_dim + (rank + 1) * vs),
         ]
     )
-    la.conv1d.weight = la.conv1d.weight[conv_indices]  # pyright: ignore[reportAttributeAccessIssue]
-    la.conv1d.groups = ks * 2 + vs  # pyright: ignore[reportAttributeAccessIssue]
+    la.conv1d.weight = la.conv1d.weight[conv_indices]
+    la.conv1d.groups = ks * 2 + vs
 
-    n_v_shard = cast(int, la.n_v) // n  # pyright: ignore[reportAttributeAccessIssue]
-    la.A_log = la.A_log[rank * n_v_shard : (rank + 1) * n_v_shard]  # pyright: ignore[reportAttributeAccessIssue]
-    la.dt_bias = la.dt_bias[rank * n_v_shard : (rank + 1) * n_v_shard]  # pyright: ignore[reportAttributeAccessIssue]
+    n_v_shard = cast(int, la.n_v) // n
+    la.A_log = la.A_log[rank * n_v_shard : (rank + 1) * n_v_shard]
+    la.dt_bias = la.dt_bias[rank * n_v_shard : (rank + 1) * n_v_shard]
 
-    la.n_k //= n  # pyright: ignore[reportAttributeAccessIssue]
-    la.n_v //= n  # pyright: ignore[reportAttributeAccessIssue]
-    la.key_dim = la.dk * la.n_k  # pyright: ignore[reportAttributeAccessIssue]
-    la.value_dim = la.dv * la.n_v  # pyright: ignore[reportAttributeAccessIssue]
-    la.conv_dim = la.key_dim * 2 + la.value_dim  # pyright: ignore[reportAttributeAccessIssue]
+    la.n_k //= n
+    la.n_v //= n
+    la.key_dim = la.dk * la.n_k
+    la.value_dim = la.dv * la.n_v
+    la.conv_dim = la.key_dim * 2 + la.value_dim
 
 
 def fix_qwen4_moe_pipeline_shard(
