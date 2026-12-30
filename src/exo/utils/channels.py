@@ -27,11 +27,10 @@ from anyio.streams.memory import (
 from anyio.streams.memory import (
     MemoryObjectSendStream as AnyioSender,
 )
+
+# stickerapp: anyio 4.14 made this class private (same code, new name); anyio is pinned for it
 from anyio.streams.memory import (
-    MemoryObjectStreamState,
-)
-from anyio.streams.memory import (
-    MemoryObjectStreamState as AnyioState,
+    _MemoryObjectStreamState as AnyioState,  # pyright: ignore[reportPrivateUsage]
 )
 
 
@@ -114,7 +113,7 @@ class ErrorOverride:
 class Sender[T](AnyioSender[T]):
     def __init__(
         self,
-        state: MemoryObjectStreamState[T],
+        state: AnyioState[T],
         error_override_config: ErrorOverride | None,
     ):
         super().__init__(_state=state)
@@ -155,7 +154,7 @@ class Sender[T](AnyioSender[T]):
 class Receiver[T](AnyioReceiver[T]):
     def __init__(
         self,
-        state: MemoryObjectStreamState[T],
+        state: AnyioState[T],
         error_override_config: ErrorOverride | None,
     ):
         super().__init__(_state=state)

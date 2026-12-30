@@ -589,7 +589,7 @@
 			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.9.0-beta.1;
+				minimumVersion = 2.9.5;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
