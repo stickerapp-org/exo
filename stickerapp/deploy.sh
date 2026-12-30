@@ -19,4 +19,6 @@ for ip in "$@"; do
   ssh lobster-1@"$ip" "sudo install -o root -g wheel -m 755 /tmp/tb-nobridge.sh /usr/local/sbin/tb-nobridge.sh && sudo install -o root -g wheel -m 644 /tmp/io.stickerapp.exo.plist /Library/LaunchDaemons/io.stickerapp.exo.plist && sudo ln -sfn /opt/exo-stickerapp/$SHA/exo /opt/exo-stickerapp/current && sudo launchctl bootout system/io.stickerapp.exo; sleep 3; sudo launchctl bootstrap system /Library/LaunchDaemons/io.stickerapp.exo.plist || (sleep 5; sudo launchctl bootstrap system /Library/LaunchDaemons/io.stickerapp.exo.plist)" </dev/null
 done
 echo "deployed $SHA; restoring models"
+# Nodes need a moment to report in, or the first model finds no placement.
+sleep 45
 python3 stickerapp/placements.py restore "$TMPDIR/exo-placements.json" "http://$1:52415"
