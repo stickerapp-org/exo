@@ -281,7 +281,7 @@ class ServingCluster:
         self, function: Callable[..., Awaitable[object]], *args: object
     ) -> None:
         assert self._tg is not None
-        self._tg.start_soon(function, *args)
+        self._tg.start_soon(function, *args)  # pyright: ignore[reportArgumentType]
 
     def freeze(self, node: NodeId) -> None:
         self.awake[node] = anyio.Event()

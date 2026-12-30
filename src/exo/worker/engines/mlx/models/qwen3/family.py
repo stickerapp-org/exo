@@ -22,11 +22,11 @@ from exo.worker.engines.mlx.models.qwen3.qwen4_exp import (
 from exo.worker.engines.mlx.models.qwen3.reasoning import HOOK as REASONING_EFFORT_HOOK
 from exo.worker.engines.mlx.models.qwen3.sharding import (
     Qwen4ExpShardingStrategy,
+    Qwen4MoeShardingStrategy,
     QwenShardingStrategy,
     fix_pipeline_shard,
     fix_qwen4_exp_pipeline_shard,
     fix_qwen4_moe_pipeline_shard,
-    Qwen4MoeShardingStrategy,
 )
 from exo.worker.engines.mlx.models.qwen3.spec import SPEC
 
